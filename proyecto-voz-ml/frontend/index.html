@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VozML — Reconocimiento de Comandos en Español</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="/static/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-dot"></div>
+        <div>
+          <h1>VozML <span class="badge">ES</span></h1>
+          <p>Reconocimiento de comandos cortos · Deep Learning (CNN) + No Supervisado (k-Means / DBSCAN)</p>
+        </div>
+      </div>
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="vivo">1. Reconocimiento en Vivo</button>
+        <button class="tab-btn" data-tab="clusters">2. Mapa de Clusters</button>
+        <button class="tab-btn" data-tab="ingenieria">3. Ingeniería y Dataset</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- PESTAÑA 1: RECONOCIMIENTO EN VIVO -->
+      <section id="tab-vivo" class="tab-panel active">
+        <div class="grid-2">
+          <div class="card mic-card">
+            <h2>Entrada de Voz</h2>
+            <p class="subtitle">Di uno de los comandos: <strong>encender, apagar, arriba, abajo, sí, no, izquierda, derecha, abrir, cerrar, pausa, detener, siguiente, anterior, ayuda, música</strong></p>
+
+            <div class="mic-container">
+              <button id="btnGrabar" class="mic-btn" title="Mantén o haz clic para grabar 1.5s">
+                <span class="mic-icon">🎙️</span>
+              </button>
+              <div id="estadoGrabacion" class="status-text">Haz clic para grabar (1.5 seg)</div>
+            </div>
+
+            <canvas id="waveCanvas" width="520" height="90"></canvas>
+
+            <div class="upload-row">
+              <label class="btn-secondary">
+                📁 Subir archivo .WAV
+                <input type="file" id="inputWav" accept=".wav,audio/wav" hidden />
+              </label>
+              <span id="nombreArchivo" class="muted">Ningún archivo seleccionado</span>
+            </div>
+          </div>
+
+          <div class="card result-card">
+            <h2>Predicción (Aprendizaje Profundo — CNN)</h2>
+            <div class="pred-hero">
+              <div>
+                <span class="label-small">Comando Detectado</span>
+                <div id="comandoDetectado" class="big-cmd">—</div>
+              </div>
+              <div class="conf-box">
+                <span class="label-small">Confianza Softmax</span>
+                <div id="confianzaValor" class="big-conf">0%</div>
+              </div>
+            </div>
+
+            <div id="alertaRuido" class="noise-pill hidden"></div>
+
+            <h3>Distribución de Probabilidades (Capa Softmax)</h3>
+            <div id="barrasProbabilidad" class="prob-list">
+              <p class="muted">Graba o sube un audio para ver la clasificación.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card spec-card">
+          <h2>Preprocesamiento Visual: Espectrograma Mel</h2>
+          <p class="subtitle">Representación tiempo-frecuencia tras recorte de silencios y normalización que ingresa a las capas convolucionales.</p>
+          <div id="contenedorSpec" class="spec-box">
+            <span class="muted">El espectrograma aparecerá aquí después de analizar un comando.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: APRENDIZAJE NO SUPERVISADO -->
+      <section id="tab-clusters" class="tab-panel">
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <h2>Agrupamiento No Supervisado (k-Means + DBSCAN)</h2>
+              <p class="subtitle">Proyección PCA 2D de vectores MFCC sin etiquetas. La estrella dorada muestra dónde cayó tu última grabación.</p>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi">
+                <span class="label-small">Silhouette Score</span>
+                <strong id="kpiSilhouette">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="label-small">Outliers (DBSCAN)</span>
+                <strong id="kpiOutliers">—</strong>
+              </div>
+            </div>
+          </div>
+          <div id="plotClusters" class="plot-box"></div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 3: INGENIERÍA, VALIDACIÓN Y GRABADOR DE DATASET -->
+      <section id="tab-ingenieria" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Grabar Dataset Propio</h2>
+            <p class="subtitle">Graba muestras reales de tu grupo directamente en <code>backend/dataset/</code> y reentrena ambos modelos.</p>
+
+            <div class="dataset-controls">
+              <label for="selectComando">Comando a grabar:</label>
+              <select id="selectComando">
+                <option value="encender">encender</option>
+                <option value="apagar">apagar</option>
+                <option value="arriba">arriba</option>
+                <option value="abajo">abajo</option>
+                <option value="si">sí</option>
+                <option value="no">no</option>
+                <option value="izquierda">izquierda</option>
+                <option value="derecha">derecha</option>
+                <option value="abrir">abrir</option>
+                <option value="cerrar">cerrar</option>
+                <option value="pausa">pausa</option>
+                <option value="detener">detener</option>
+                <option value="siguiente">siguiente</option>
+                <option value="anterior">anterior</option>
+                <option value="ayuda">ayuda</option>
+                <option value="musica">música</option>
+              </select>
+              <button id="btnGrabarDataset" class="btn-primary">🎙️ Grabar muestra (1.5s)</button>
+            </div>
+            <p id="estadoDataset" class="status-text left"></p>
+
+            <h3>Muestras por clase (Balance de datos)</h3>
+            <div id="conteoClases" class="chips-grid"></div>
+
+            <div class="retrain-box">
+              <button id="btnReentrenar" class="btn-accent">⚡ Reentrenar CNN y Clustering</button>
+              <span id="estadoEntrenamiento" class="muted"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Métricas de Validación</h2>
+            <p class="subtitle" id="infoTipoModelo">Cargando información del modelo...</p>
+            <div class="kpi-row">
+              <div class="kpi">
+                <span class="label-small">Precisión Validación</span>
+                <strong id="kpiAccuracy">—</strong>
+              </div>
+            </div>
+            <div id="plotCurvas" class="plot-box small"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Matriz de Confusión (Conjunto de Validación)</h2>
+          <div id="plotConfusion" class="plot-box small"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
