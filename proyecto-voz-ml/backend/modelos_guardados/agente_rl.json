@@ -1,0 +1,309 @@
+{
+  "algoritmo": "Q-Learning Tabular (MDP + Política ε-greedy / Softmax)",
+  "estados": [
+    "ALTA_LIMPIO",
+    "ALTA_RUIDO",
+    "MEDIA_LIMPIO",
+    "MEDIA_RUIDO",
+    "BAJA_LIMPIO",
+    "BAJA_RUIDO"
+  ],
+  "etiquetas_estado": {
+    "ALTA_LIMPIO": "Confianza Alta + Señal Limpia",
+    "ALTA_RUIDO": "Confianza Alta + Outlier DBSCAN",
+    "MEDIA_LIMPIO": "Confianza Media + Señal Limpia",
+    "MEDIA_RUIDO": "Confianza Media + Outlier DBSCAN",
+    "BAJA_LIMPIO": "Confianza Baja + Señal Limpia",
+    "BAJA_RUIDO": "Confianza Baja + Outlier DBSCAN"
+  },
+  "acciones": [
+    "ACEPTAR",
+    "CONFIRMAR",
+    "RECHAZAR"
+  ],
+  "descripciones_accion": {
+    "ACEPTAR": "Ejecutar comando automáticamente",
+    "CONFIRMAR": "Solicitar confirmación al usuario",
+    "RECHAZAR": "Descartar entrada por ruido o baja confianza"
+  },
+  "alpha": 0.2,
+  "gamma": 0.9,
+  "epsilon": 0.15,
+  "temperatura": 1.5,
+  "estrategia": "epsilon_greedy",
+  "episodios_entrenados": 400,
+  "recompensa_acumulada_vivo": 30.0,
+  "interacciones_vivo": 3,
+  "q_table": {
+    "ALTA_LIMPIO": {
+      "ACEPTAR": 27.4221,
+      "CONFIRMAR": 19.2979,
+      "RECHAZAR": 11.1737
+    },
+    "ALTA_RUIDO": {
+      "ACEPTAR": 15.1695,
+      "CONFIRMAR": 21.2438,
+      "RECHAZAR": 5.7042
+    },
+    "MEDIA_LIMPIO": {
+      "ACEPTAR": 30.3956,
+      "CONFIRMAR": 17.9642,
+      "RECHAZAR": 15.5251
+    },
+    "MEDIA_RUIDO": {
+      "ACEPTAR": 11.48,
+      "CONFIRMAR": 18.806,
+      "RECHAZAR": 34.3616
+    },
+    "BAJA_LIMPIO": {
+      "ACEPTAR": 12.5128,
+      "CONFIRMAR": 27.354,
+      "RECHAZAR": 21.6326
+    },
+    "BAJA_RUIDO": {
+      "ACEPTAR": 8.8138,
+      "CONFIRMAR": 22.3384,
+      "RECHAZAR": 27.265
+    }
+  },
+  "matriz_q": [
+    [
+      27.42,
+      19.3,
+      11.17
+    ],
+    [
+      15.17,
+      21.24,
+      5.7
+    ],
+    [
+      30.4,
+      17.96,
+      15.53
+    ],
+    [
+      11.48,
+      18.81,
+      34.36
+    ],
+    [
+      12.51,
+      27.35,
+      21.63
+    ],
+    [
+      8.81,
+      22.34,
+      27.27
+    ]
+  ],
+  "politica_optima": {
+    "ALTA_LIMPIO": "ACEPTAR",
+    "ALTA_RUIDO": "CONFIRMAR",
+    "MEDIA_LIMPIO": "ACEPTAR",
+    "MEDIA_RUIDO": "RECHAZAR",
+    "BAJA_LIMPIO": "CONFIRMAR",
+    "BAJA_RUIDO": "RECHAZAR"
+  },
+  "curva_recompensa": [
+    {
+      "episodio": 10,
+      "recompensa_media": 18.0
+    },
+    {
+      "episodio": 20,
+      "recompensa_media": 32.1
+    },
+    {
+      "episodio": 30,
+      "recompensa_media": 26.1
+    },
+    {
+      "episodio": 40,
+      "recompensa_media": 42.2
+    },
+    {
+      "episodio": 50,
+      "recompensa_media": 35.2
+    },
+    {
+      "episodio": 60,
+      "recompensa_media": 34.9
+    },
+    {
+      "episodio": 70,
+      "recompensa_media": 35.6
+    },
+    {
+      "episodio": 80,
+      "recompensa_media": 35.3
+    },
+    {
+      "episodio": 90,
+      "recompensa_media": 34.5
+    },
+    {
+      "episodio": 100,
+      "recompensa_media": 32.5
+    },
+    {
+      "episodio": 110,
+      "recompensa_media": 33.9
+    },
+    {
+      "episodio": 120,
+      "recompensa_media": 41.8
+    },
+    {
+      "episodio": 130,
+      "recompensa_media": 44.0
+    },
+    {
+      "episodio": 140,
+      "recompensa_media": 40.3
+    },
+    {
+      "episodio": 150,
+      "recompensa_media": 38.8
+    },
+    {
+      "episodio": 160,
+      "recompensa_media": 44.7
+    },
+    {
+      "episodio": 170,
+      "recompensa_media": 42.1
+    },
+    {
+      "episodio": 180,
+      "recompensa_media": 55.6
+    },
+    {
+      "episodio": 190,
+      "recompensa_media": 43.5
+    },
+    {
+      "episodio": 200,
+      "recompensa_media": 44.3
+    },
+    {
+      "episodio": 210,
+      "recompensa_media": 53.1
+    },
+    {
+      "episodio": 220,
+      "recompensa_media": 54.6
+    },
+    {
+      "episodio": 230,
+      "recompensa_media": 45.9
+    },
+    {
+      "episodio": 240,
+      "recompensa_media": 53.1
+    },
+    {
+      "episodio": 250,
+      "recompensa_media": 44.1
+    },
+    {
+      "episodio": 260,
+      "recompensa_media": 52.9
+    },
+    {
+      "episodio": 270,
+      "recompensa_media": 42.4
+    },
+    {
+      "episodio": 280,
+      "recompensa_media": 32.7
+    },
+    {
+      "episodio": 290,
+      "recompensa_media": 30.8
+    },
+    {
+      "episodio": 300,
+      "recompensa_media": 49.2
+    },
+    {
+      "episodio": 310,
+      "recompensa_media": 45.6
+    },
+    {
+      "episodio": 320,
+      "recompensa_media": 40.9
+    },
+    {
+      "episodio": 330,
+      "recompensa_media": 52.7
+    },
+    {
+      "episodio": 340,
+      "recompensa_media": 39.3
+    },
+    {
+      "episodio": 350,
+      "recompensa_media": 47.0
+    },
+    {
+      "episodio": 360,
+      "recompensa_media": 46.6
+    },
+    {
+      "episodio": 370,
+      "recompensa_media": 48.2
+    },
+    {
+      "episodio": 380,
+      "recompensa_media": 54.4
+    },
+    {
+      "episodio": 390,
+      "recompensa_media": 46.3
+    },
+    {
+      "episodio": 400,
+      "recompensa_media": 50.4
+    }
+  ],
+  "historial_vivo": [
+    {
+      "id": 3,
+      "timestamp": "20:14:04",
+      "comando": "musica",
+      "estado": "ALTA_LIMPIO",
+      "accion": "ACEPTAR",
+      "fue_correcto": true,
+      "era_ruido": false,
+      "recompensa": 10.0,
+      "q_antes": 27.422,
+      "q_despues": 28.979
+    },
+    {
+      "id": 2,
+      "timestamp": "19:33:58",
+      "comando": "musica",
+      "estado": "ALTA_LIMPIO",
+      "accion": "ACEPTAR",
+      "fue_correcto": true,
+      "era_ruido": false,
+      "recompensa": 10.0,
+      "q_antes": 27.422,
+      "q_despues": 28.979
+    },
+    {
+      "id": 1,
+      "timestamp": "19:31:36",
+      "comando": "musica",
+      "estado": "ALTA_LIMPIO",
+      "accion": "ACEPTAR",
+      "fue_correcto": true,
+      "era_ruido": false,
+      "recompensa": 10.0,
+      "q_antes": 35.465,
+      "q_despues": 30.372
+    }
+  ]
+}

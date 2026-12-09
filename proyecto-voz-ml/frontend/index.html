@@ -3,80 +3,167 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VozML — Reconocimiento de Comandos en Español</title>
+  <title>VozML ES — Plataforma de Reconocimiento de Comandos de Voz</title>
   <link rel="stylesheet" href="/static/styles.css" />
   <script src="/static/plotly-2.35.2.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
+    <!-- ENCABEZADO FORMAL -->
     <header class="topbar">
-      <div class="brand">
-        <div class="logo-dot"></div>
-        <div>
-          <h1>VozML <span class="badge">ES</span></h1>
-          <p>Reconocimiento de comandos cortos · Deep Learning (CNN) + No Supervisado (k-Means / DBSCAN)</p>
+      <div class="brand-block">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title-row">
+              <h1>VozML <span class="badge">ES</span></h1>
+              <span class="pill-offline">100% Local · Offline</span>
+            </div>
+            <p class="brand-sub">Sistema Inteligente de Reconocimiento de Comandos de Voz · Integración de 3 Paradigmas de Machine Learning</p>
+          </div>
+        </div>
+
+        <div class="paradigm-strip">
+          <span class="paradigm-tag"><span class="dot dot-sup"></span>1. Supervisado (Deep Learning / Ensamble)</span>
+          <span class="paradigm-tag"><span class="dot dot-unsup"></span>2. No Supervisado (k-Means + DBSCAN)</span>
+          <span class="paradigm-tag"><span class="dot dot-rl"></span>3. Refuerzo (Q-Learning · MDP)</span>
         </div>
       </div>
-      <nav class="tabs">
-        <button class="tab-btn active" data-tab="vivo">1. Reconocimiento en Vivo</button>
-        <button class="tab-btn" data-tab="clusters">2. Mapa de Clusters</button>
-        <button class="tab-btn" data-tab="ingenieria">3. Ingeniería y Dataset</button>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="vivo" role="tab">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          1. Reconocimiento en Vivo
+        </button>
+        <button class="tab-btn" data-tab="clusters" role="tab">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="17" r="3"/><line x1="9.5" y1="9.5" x2="14.5" y2="8"/><line x1="8.5" y1="10.5" x2="10.8" y2="14.5"/></svg>
+          2. Clustering (No Supervisado)
+        </button>
+        <button class="tab-btn" data-tab="rl" role="tab">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+          3. Aprendizaje por Refuerzo
+        </button>
+        <button class="tab-btn" data-tab="ingenieria" role="tab">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+          4. Ingeniería y Dataset
+        </button>
       </nav>
     </header>
 
     <main>
-      <!-- PESTAÑA 1: RECONOCIMIENTO EN VIVO -->
+      <!-- PESTAÑA 1: RECONOCIMIENTO EN VIVO (3 MODELOS INTEGRADOS) -->
       <section id="tab-vivo" class="tab-panel active">
         <div class="grid-2">
+          <!-- Panel de captura -->
           <div class="card mic-card">
-            <h2>Entrada de Voz</h2>
-            <p class="subtitle">Di uno de los comandos: <strong>encender, apagar, arriba, abajo, sí, no, izquierda, derecha, abrir, cerrar, pausa, detener, siguiente, anterior, ayuda, música</strong></p>
-
-            <div class="mic-container">
-              <button id="btnGrabar" class="mic-btn" title="Mantén o haz clic para grabar 1.5s">
-                <span class="mic-icon">🎙️</span>
-              </button>
-              <div id="estadoGrabacion" class="status-text">Haz clic para grabar (1.5 seg)</div>
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">Captura Acústica · 16 kHz Mono</span>
+                <h2>Entrada de Comando de Voz</h2>
+              </div>
+              <span class="count-badge"><span id="totalComandosActivos">16</span> comandos</span>
             </div>
 
-            <canvas id="waveCanvas" width="520" height="90"></canvas>
+            <div id="listaComandosActivos" class="cmd-tag-list"></div>
+
+            <div class="mic-container">
+              <button id="btnGrabar" class="mic-btn" title="Iniciar grabación de 1.5 segundos" aria-label="Grabar comando de voz">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                  <line x1="8" y1="22" x2="16" y2="22"/>
+                </svg>
+              </button>
+              <div id="estadoGrabacion" class="status-text">Presione el micrófono para capturar (1.5 s)</div>
+            </div>
+
+            <canvas id="waveCanvas" width="520" height="84"></canvas>
+            <audio id="audioPreview" class="audio-preview hidden" controls></audio>
 
             <div class="upload-row">
               <label class="btn-secondary">
-                📁 Subir archivo .WAV
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Cargar archivo .WAV
                 <input type="file" id="inputWav" accept=".wav,audio/wav" hidden />
               </label>
-              <span id="nombreArchivo" class="muted">Ningún archivo seleccionado</span>
+              <span id="nombreArchivo" class="muted">Sin archivo seleccionado</span>
             </div>
           </div>
 
+          <!-- Panel de inferencia integrada (3 modelos) -->
           <div class="card result-card">
-            <h2>Predicción (Aprendizaje Profundo — CNN)</h2>
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">Inferencia Integrada · 3 Modelos</span>
+                <h2>Resultado de Clasificación y Decisión</h2>
+              </div>
+              <span id="latenciaValor" class="latency-pill hidden"></span>
+            </div>
+
+            <!-- Modelo 1: Supervisado -->
             <div class="pred-hero">
               <div>
-                <span class="label-small">Comando Detectado</span>
+                <span class="label-small">Modelo 1 · Comando Predicho</span>
                 <div id="comandoDetectado" class="big-cmd">—</div>
               </div>
               <div class="conf-box">
                 <span class="label-small">Confianza Softmax</span>
-                <div id="confianzaValor" class="big-conf">0%</div>
+                <div id="confianzaValor" class="big-conf">0.0%</div>
               </div>
             </div>
 
-            <div id="alertaRuido" class="noise-pill hidden"></div>
+            <!-- Modelo 2: No Supervisado -->
+            <div id="alertaRuido" class="status-banner hidden"></div>
 
-            <h3>Distribución de Probabilidades (Capa Softmax)</h3>
+            <!-- Modelo 3: Aprendizaje por Refuerzo -->
+            <div id="panelDecisionRL" class="rl-live-box hidden">
+              <div class="rl-live-top">
+                <div>
+                  <span class="label-small">Modelo 3 · Política Q-Learning (MDP)</span>
+                  <div class="rl-decision-line">
+                    <span id="rlAccionBadge" class="rl-action-badge">—</span>
+                    <span id="rlAccionDesc" class="muted"></span>
+                  </div>
+                  <div id="rlEstadoTexto" class="rl-state-meta"></div>
+                </div>
+              </div>
+              <div class="rl-feedback-bar">
+                <span class="rl-fb-label">Retroalimentación al agente RL:</span>
+                <div class="rl-fb-buttons">
+                  <button id="btnRlCorrecto" class="btn-fb btn-fb-ok" type="button">Acierto (+R)</button>
+                  <button id="btnRlError" class="btn-fb btn-fb-err" type="button">Error / Ruido</button>
+                </div>
+              </div>
+              <div id="rlFeedbackMsg" class="rl-fb-msg"></div>
+            </div>
+
+            <div class="prob-header-row">
+              <h3>Distribución de Probabilidades (Softmax)</h3>
+              <button id="btnToggleProbs" class="btn-link hidden" type="button">Ver todos</button>
+            </div>
             <div id="barrasProbabilidad" class="prob-list">
-              <p class="muted">Graba o sube un audio para ver la clasificación.</p>
+              <p class="muted">Capture un comando o cargue un archivo .WAV para visualizar la salida de los tres modelos.</p>
             </div>
           </div>
         </div>
 
         <div class="card spec-card">
-          <h2>Preprocesamiento Visual: Espectrograma Mel</h2>
-          <p class="subtitle">Representación tiempo-frecuencia tras recorte de silencios y normalización que ingresa a las capas convolucionales.</p>
+          <div class="card-head">
+            <div>
+              <span class="eyebrow">Procesamiento Digital de Señales</span>
+              <h2>Espectrograma Mel (64 Bandas · Escala dB)</h2>
+            </div>
+            <span class="muted">Recorte de silencios · Normalización pico · 24,000 muestras</span>
+          </div>
           <div id="contenedorSpec" class="spec-box">
-            <span class="muted">El espectrograma aparecerá aquí después de analizar un comando.</span>
+            <span class="muted">El espectrograma tiempo-frecuencia aparecerá aquí tras analizar una señal de voz.</span>
           </div>
         </div>
       </section>
@@ -84,15 +171,24 @@
       <!-- PESTAÑA 2: APRENDIZAJE NO SUPERVISADO -->
       <section id="tab-clusters" class="tab-panel">
         <div class="card">
-          <div class="card-header-row">
+          <div class="card-head wrap-gap">
             <div>
-              <h2>Agrupamiento No Supervisado (k-Means + DBSCAN)</h2>
-              <p class="subtitle">Proyección PCA 2D de vectores MFCC sin etiquetas. La estrella dorada muestra dónde cayó tu última grabación.</p>
+              <span class="eyebrow">Modelo 2 · Aprendizaje No Supervisado</span>
+              <h2>Agrupamiento Acústico (k-Means + DBSCAN + PCA 2D)</h2>
+              <p class="subtitle">Proyección bidimensional de vectores MFCC estandarizados (z-score) sin etiquetas. La estrella dorada indica la posición de la última locución.</p>
             </div>
             <div class="kpi-row">
               <div class="kpi">
+                <span class="label-small">Conglomerados (k)</span>
+                <strong id="kpiClustersK">—</strong>
+              </div>
+              <div class="kpi">
                 <span class="label-small">Silhouette Score</span>
                 <strong id="kpiSilhouette">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="label-small">Radio DBSCAN (eps)</span>
+                <strong id="kpiDbscanEps">—</strong>
               </div>
               <div class="kpi">
                 <span class="label-small">Outliers (DBSCAN)</span>
@@ -102,55 +198,201 @@
           </div>
           <div id="plotClusters" class="plot-box"></div>
         </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow">Modelo 2 · Clustering Jerárquico (AGNES)</span>
+              <h2>Dendrograma de Similitud Acústica entre Comandos</h2>
+              <p class="subtitle">Agrupamiento jerárquico aglomerativo (método Ward, distancia Euclídea sobre centroides MFCC estandarizados). La altura del nodo indica la distancia acústica entre comandos.</p>
+            </div>
+          </div>
+          <div id="contenedorDendrograma" class="spec-box">
+            <span class="muted">Cargando dendrograma jerárquico...</span>
+          </div>
+        </div>
       </section>
 
-      <!-- PESTAÑA 3: INGENIERÍA, VALIDACIÓN Y GRABADOR DE DATASET -->
+      <!-- PESTAÑA 3: APRENDIZAJE POR REFUERZO (Q-LEARNING / MDP) -->
+      <section id="tab-rl" class="tab-panel">
+        <div class="card">
+          <div class="card-head wrap-gap">
+            <div>
+              <span class="eyebrow">Modelo 3 · Proceso de Decisión de Markov (MDP)</span>
+              <h2>Agente Adaptativo de Decisión mediante Q-Learning</h2>
+              <p class="subtitle">
+                Aprende la política óptima <strong>π*(s) = argmax<sub>a</sub> Q(s, a)</strong> para decidir entre
+                <em>ACEPTAR</em>, <em>CONFIRMAR</em> o <em>RECHAZAR</em> cada comando según la confianza Softmax y la densidad DBSCAN.
+              </p>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi">
+                <span class="label-small">Episodios</span>
+                <strong id="kpiRlEpisodios">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="label-small">Feedback en Vivo</span>
+                <strong id="kpiRlInteracciones">0</strong>
+              </div>
+              <div class="kpi">
+                <span class="label-small">Recompensa Acumulada</span>
+                <strong id="kpiRlRecompensa">0</strong>
+              </div>
+              <div class="kpi">
+                <span class="label-small">Estrategia</span>
+                <strong id="kpiRlEstrategia">—</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="formula-box">
+            <code>Q(s, a) ← Q(s, a) + α · [ r + γ · max<sub>a'</sub> Q(s', a') − Q(s, a) ]</code>
+            <span class="muted">Estados S = 6 (Confianza × DBSCAN) · Acciones A = {ACEPTAR, CONFIRMAR, RECHAZAR}</span>
+          </div>
+
+          <!-- Controles de entrenamiento RL -->
+          <div class="rl-controls-grid">
+            <div class="field">
+              <label for="rlEstrategia">Estrategia de exploración</label>
+              <select id="rlEstrategia">
+                <option value="epsilon_greedy">ε-greedy (Exploración uniforme)</option>
+                <option value="softmax">Softmax (Temperatura τ)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="rlAlpha">Tasa aprendizaje (α)</label>
+              <input id="rlAlpha" type="number" step="0.05" min="0.05" max="1" value="0.20" />
+            </div>
+            <div class="field">
+              <label for="rlGamma">Descuento (γ)</label>
+              <input id="rlGamma" type="number" step="0.05" min="0" max="0.99" value="0.90" />
+            </div>
+            <div class="field">
+              <label for="rlEpsilon">Exploración (ε)</label>
+              <input id="rlEpsilon" type="number" step="0.05" min="0" max="1" value="0.15" />
+            </div>
+            <div class="field">
+              <label for="rlEpisodios">Episodios</label>
+              <input id="rlEpisodios" type="number" step="50" min="50" max="2000" value="400" />
+            </div>
+            <div class="field field-btn">
+              <button id="btnEntrenarRL" class="btn-accent" type="button">Entrenar Q-Learning</button>
+            </div>
+          </div>
+          <p id="estadoEntrenamientoRL" class="status-text left"></p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <span class="eyebrow">Función de Valor-Acción</span>
+            <h2>Mapa de Calor de la Tabla Q(s, a)</h2>
+            <div id="plotQTable" class="plot-box small"></div>
+          </div>
+
+          <div class="card">
+            <span class="eyebrow">Convergencia del Agente</span>
+            <h2>Curva de Recompensa Media por Episodio</h2>
+            <div id="plotCurvaRL" class="plot-box small"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <span class="eyebrow">Política Aprendida</span>
+            <h2>Política Óptima π*(s) por Estado</h2>
+            <div class="table-wrap">
+              <table class="metrics-table">
+                <thead>
+                  <tr>
+                    <th>Estado MDP</th>
+                    <th>Política π*(s)</th>
+                    <th>V*(s)</th>
+                    <th>Q(ACEPTAR)</th>
+                    <th>Q(CONFIRMAR)</th>
+                    <th>Q(RECHAZAR)</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaPoliticaRL"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <span class="eyebrow">Aprendizaje en Tiempo Real</span>
+            <h2>Registro de Recompensas en Vivo</h2>
+            <div class="table-wrap">
+              <table class="metrics-table">
+                <thead>
+                  <tr>
+                    <th>Hora</th>
+                    <th>Comando</th>
+                    <th>Estado / Acción</th>
+                    <th>Recompensa</th>
+                    <th>Q(s,a)</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaHistorialRL">
+                  <tr><td colspan="5" class="muted">Use los botones "Acierto (+R)" o "Error / Ruido" en la Pestaña 1 para entrenar en vivo.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 4: INGENIERÍA, VALIDACIÓN Y DATASET -->
       <section id="tab-ingenieria" class="tab-panel">
         <div class="grid-2">
           <div class="card">
-            <h2>Grabar Dataset Propio</h2>
-            <p class="subtitle">Graba muestras reales de tu grupo directamente en <code>backend/dataset/</code> y reentrena ambos modelos.</p>
+            <span class="eyebrow">Gestión de Corpus Acústico</span>
+            <h2>Dataset Real y Vocabulario Extensible</h2>
+            <p class="subtitle">Grabe muestras reales en <code>backend/dataset/</code>, incorpore nuevos comandos y reentrene los tres modelos en un clic.</p>
 
             <div class="dataset-controls">
-              <label for="selectComando">Comando a grabar:</label>
-              <select id="selectComando">
-                <option value="encender">encender</option>
-                <option value="apagar">apagar</option>
-                <option value="arriba">arriba</option>
-                <option value="abajo">abajo</option>
-                <option value="si">sí</option>
-                <option value="no">no</option>
-                <option value="izquierda">izquierda</option>
-                <option value="derecha">derecha</option>
-                <option value="abrir">abrir</option>
-                <option value="cerrar">cerrar</option>
-                <option value="pausa">pausa</option>
-                <option value="detener">detener</option>
-                <option value="siguiente">siguiente</option>
-                <option value="anterior">anterior</option>
-                <option value="ayuda">ayuda</option>
-                <option value="musica">música</option>
-              </select>
-              <button id="btnGrabarDataset" class="btn-primary">🎙️ Grabar muestra (1.5s)</button>
+              <label for="selectComando">Comando:</label>
+              <select id="selectComando"></select>
+              <button id="btnGrabarDataset" class="btn-primary" type="button">Grabar muestra (1.5 s)</button>
             </div>
             <p id="estadoDataset" class="status-text left"></p>
 
-            <h3>Muestras por clase (Balance de datos)</h3>
+            <div class="new-cmd-box">
+              <label for="inputNuevoComando" class="label-small">Incorporar nuevo comando al vocabulario</label>
+              <div class="dataset-controls">
+                <input id="inputNuevoComando" type="text" maxlength="24" placeholder="Ej: volumen, luz, menu, aceptar..." />
+                <button id="btnCrearComando" class="btn-secondary" type="button">+ Crear comando</button>
+                <button id="btnSugeridos" class="btn-secondary" type="button" title="Crea 4 comandos fonéticamente distintos listos para grabar">+ 4 sugeridos (20 total)</button>
+              </div>
+            </div>
+
+            <h3>Balance de Muestras Reales por Clase</h3>
             <div id="conteoClases" class="chips-grid"></div>
 
             <div class="retrain-box">
-              <button id="btnReentrenar" class="btn-accent">⚡ Reentrenar CNN y Clustering</button>
+              <button id="btnReentrenar" class="btn-accent" type="button">Reentrenar los 3 Modelos</button>
               <span id="estadoEntrenamiento" class="muted"></span>
             </div>
           </div>
 
           <div class="card">
-            <h2>Métricas de Validación</h2>
-            <p class="subtitle" id="infoTipoModelo">Cargando información del modelo...</p>
+            <span class="eyebrow">Modelo 1 · Validación Cruzada Sin Fuga</span>
+            <h2>Métricas Globales y Control de Sobreajuste</h2>
+            <p class="subtitle" id="infoTipoModelo">Cargando arquitectura del modelo...</p>
             <div class="kpi-row">
               <div class="kpi">
-                <span class="label-small">Precisión Validación</span>
+                <span class="label-small">Exactitud</span>
                 <strong id="kpiAccuracy">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="label-small">Macro Precisión</span>
+                <strong id="kpiMacroPrec">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="label-small">Macro Recall</span>
+                <strong id="kpiMacroRec">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="label-small">Macro F1</span>
+                <strong id="kpiMacroF1">—</strong>
               </div>
             </div>
             <div id="plotCurvas" class="plot-box small"></div>
@@ -158,11 +400,38 @@
         </div>
 
         <div class="card">
-          <h2>Matriz de Confusión (Conjunto de Validación)</h2>
-          <div id="plotConfusion" class="plot-box small"></div>
+          <span class="eyebrow">Evaluación Out-of-Fold (StratifiedGroupKFold)</span>
+          <h2>Matriz de Confusión del Vocabulario Activo</h2>
+          <div id="plotConfusion" class="plot-box"></div>
+        </div>
+
+        <div class="card">
+          <span class="eyebrow">Auditoría Estadística por Clase</span>
+          <h2>Desempeño Detallado por Comando</h2>
+          <div class="table-wrap">
+            <table class="metrics-table">
+              <thead>
+                <tr>
+                  <th>Comando</th>
+                  <th>Precisión</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                  <th>Soporte (validación)</th>
+                </tr>
+              </thead>
+              <tbody id="tablaMetricasBody">
+                <tr><td colspan="5" class="muted">Sin datos de validación disponibles.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     </main>
+
+    <footer class="footer">
+      <span>VozML ES · Plataforma Local de Reconocimiento de Comandos de Voz</span>
+      <span>Supervisado (Deep Learning) · No Supervisado (k-Means &amp; DBSCAN) · Refuerzo (Q-Learning)</span>
+    </footer>
   </div>
 
   <script src="/static/app.js"></script>
