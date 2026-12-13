@@ -5,8 +5,12 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Paquetes de entrega y archivos locales pesados
+*.zip
+estudio_cuentos_audio/
+Informe_Final_VozML_ES_3_Modelos.pdf
+
 # Sistema operativo y editores
 .DS_Store
 Thumbs.db
-.vscode/
 .idea/

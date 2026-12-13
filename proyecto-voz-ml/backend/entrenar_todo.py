@@ -11,14 +11,16 @@ if RAIZ not in sys.path:
     sys.path.insert(0, RAIZ)
 
 from backend.preprocesamiento import (
+    SAMPLE_RATE,
     obtener_comandos,
     cargar_audio_archivo,
     detectar_silencio,
-    preprocesar_senal,
+    aislar_palabra_adaptativa,
+    empaquetar_longitud_fija,
     extraer_espectrograma_mel,
     extraer_vector_mfcc,
 )
-from backend.modelo_cnn import entrenar_modelo_profundo
+from backend.modelo_cnn import extraer_rasgos_acusticos, entrenar_modelo_profundo
 from backend.modelo_cluster import entrenar_modelos_clustering
 from backend.modelo_rl import AgenteQLearning
 
@@ -26,44 +28,42 @@ DIR_DATASET = os.path.join(RAIZ, "backend", "dataset")
 DIR_MODELOS = os.path.join(RAIZ, "backend", "modelos_guardados")
 
 
-def desplazar_sin_wrap(y: np.ndarray, shift: int) -> np.ndarray:
-    """Desplaza el audio rellenando con ceros sin envolver el final al principio."""
-    out = np.zeros_like(y)
-    if shift > 0:
-        out[shift:] = y[:-shift]
-    elif shift < 0:
-        out[:shift] = y[-shift:]
-    else:
-        out[:] = y
-    return out
-
-
 def cambiar_velocidad(y: np.ndarray, factor: float) -> np.ndarray:
-    """Altera ligeramente la velocidad/tono del audio manteniendo longitud N_SAMPLES."""
+    """Altera ligeramente la velocidad/tono de la palabra aislada."""
     indices = np.arange(0, len(y), factor)
     indices = indices[indices < len(y)]
-    estirado = np.interp(indices, np.arange(len(y)), y).astype(np.float32)
-    if len(estirado) < len(y):
-        return np.pad(estirado, (0, len(y) - len(estirado)))
-    return estirado[:len(y)]
+    return np.interp(indices, np.arange(len(y)), y).astype(np.float32)
 
 
-def aumentar_audio(y: np.ndarray, rng: np.random.Generator) -> list:
-    """Genera 10 muestras por cada audio real (original + 9 variaciones realistas)."""
-    variaciones = [y]
-    for shift in (-2400, -1200, 1200, 2400):
-        variaciones.append(desplazar_sin_wrap(y, shift))
-    for factor in (0.92, 1.08):
-        variaciones.append(cambiar_velocidad(y, factor))
-    for nivel in (0.006, 0.015):
-        variaciones.append(np.clip(y + rng.normal(0, nivel, len(y)).astype(np.float32), -1.0, 1.0))
-    variaciones.append(np.clip(y * 0.78, -1.0, 1.0))
+def aumentar_palabra(y_word: np.ndarray, dur_seg: float, rng: np.random.Generator) -> list:
+    """
+    Genera 12 variaciones realistas por cada audio real:
+      - Original
+      - 4 cambios de velocidad/ritmo (0.90, 0.95, 1.05, 1.11)
+      - 3 niveles de ruido de sala/micrófono (inmuniza ante ruido en vivo)
+      - 2 variaciones leves de recorte en bordes
+      - 2 curvas de ecualización (micrófono grave vs brillante)
+    """
+    variaciones = [(y_word, dur_seg)]
+    for factor in (0.90, 0.95, 1.05, 1.11):
+        yw = cambiar_velocidad(y_word, factor)
+        variaciones.append((yw, dur_seg / factor))
+    for nivel in (0.015, 0.035, 0.06):
+        ruido = rng.normal(0, nivel, len(y_word)).astype(np.float32)
+        variaciones.append((np.clip(y_word + ruido, -1.0, 1.0), dur_seg))
+    if len(y_word) > 600:
+        variaciones.append((y_word[250:], max(0.1, dur_seg - 250.0 / SAMPLE_RATE)))
+        variaciones.append((y_word[:-250], max(0.1, dur_seg - 250.0 / SAMPLE_RATE)))
+    y_grave = np.convolve(y_word, [0.25, 0.5, 0.25], mode="same").astype(np.float32)
+    y_brillo = np.clip(np.append(y_word[0], y_word[1:] - 0.35 * y_word[:-1]), -1.0, 1.0).astype(np.float32)
+    variaciones.append((y_grave, dur_seg))
+    variaciones.append((y_brillo, dur_seg))
     return variaciones
 
 
 def cargar_dataset():
     comandos_disponibles = obtener_comandos(DIR_DATASET)
-    X_spec, X_mfcc, y, grupos = [], [], [], []
+    X_spec, X_feat, X_mfcc, y, grupos = [], [], [], [], []
     clases_activas = []
     clases_omitidas = []
     descartados_silencio = 0
@@ -85,7 +85,7 @@ def cargar_dataset():
                     descartados_silencio += 1
                     print(f"[AVISO] Audio casi silencioso omitido ({cmd}/{arch}, rms={rms:.4f})")
                     continue
-                validos_cmd.append(preprocesar_senal(audio))
+                validos_cmd.append(aislar_palabra_adaptativa(audio))
             except Exception as e:
                 print(f"[AVISO] Error al procesar {ruta}: {e}")
 
@@ -95,16 +95,19 @@ def cargar_dataset():
 
         idx_clase = len(clases_activas)
         clases_activas.append(cmd)
-        for audio_prep in validos_cmd:
-            for var in aumentar_audio(audio_prep, rng):
-                X_spec.append(extraer_espectrograma_mel(var))
-                X_mfcc.append(extraer_vector_mfcc(var))
+        for y_word, dur_seg in validos_cmd:
+            for yv, dv in aumentar_palabra(y_word, dur_seg, rng):
+                y_fijo = empaquetar_longitud_fija(yv)
+                X_spec.append(extraer_espectrograma_mel(y_fijo))
+                X_feat.append(extraer_rasgos_acusticos(yv, dv))
+                X_mfcc.append(extraer_vector_mfcc(y_fijo))
                 y.append(idx_clase)
                 grupos.append(id_audio)
             id_audio += 1
 
     return (
         np.array(X_spec),
+        np.array(X_feat),
         np.array(X_mfcc),
         np.array(y),
         np.array(grupos),
@@ -115,8 +118,8 @@ def cargar_dataset():
 
 
 def ejecutar_pipeline_completo():
-    print("[1/3] Preprocesando dataset real con Data Augmentation x10...")
-    X_spec, X_mfcc, y, grupos, clases_activas, clases_omitidas, descartados = cargar_dataset()
+    print("[1/4] Preprocesando dataset real con VAD adaptativo y Data Augmentation x12...")
+    X_spec, X_feat, X_mfcc, y, grupos, clases_activas, clases_omitidas, descartados = cargar_dataset()
 
     if len(clases_activas) < 2:
         raise RuntimeError(
@@ -128,18 +131,20 @@ def ejecutar_pipeline_completo():
 
     print(
         f"      Comandos activos: {len(clases_activas)} | Audios reales válidos: {len(set(grupos))} "
-        f"| Omitidos por silencio: {descartados} | Muestras totales (x10): {len(y)}"
+        f"| Omitidos por silencio: {descartados} | Muestras totales (x12): {len(y)}"
     )
 
-    print("[2/3] Entrenando Modelo Profundo (CRNN / Ensamble MLP+SVM · 228 rasgos)...")
-    metricas_cnn = entrenar_modelo_profundo(X_spec, y, clases_activas, DIR_MODELOS, grupos=grupos)
+    print("[2/4] Entrenando Modelo Profundo (MLP + SVM-RBF · 284 rasgos CMVN en 8 tramos)...")
+    metricas_cnn = entrenar_modelo_profundo(
+        X_spec, y, clases_activas, DIR_MODELOS, grupos=grupos, X_feat=X_feat
+    )
     print(
-        f"      Validación honesta (grabaciones no vistas): "
+        f"      Validación honesta OOF (grabaciones no vistas): "
         f"Accuracy={metricas_cnn['accuracy_validacion']*100:.2f}% | "
         f"Macro F1={metricas_cnn['f1_macro']*100:.2f}%"
     )
 
-    print("[3/4] Entrenando Clustering No Supervisado (k-Means + DBSCAN + PCA)...")
+    print("[3/4] Entrenando Clustering No Supervisado (k-Means + DBSCAN + PCA + Ward)...")
     resumen_cluster = entrenar_modelos_clustering(X_mfcc, y, clases_activas, DIR_MODELOS)
     print(
         f"      Silhouette Score: {resumen_cluster['silhouette_score']} | "

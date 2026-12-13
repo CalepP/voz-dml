@@ -6,5 +6,7 @@ scipy>=1.11.0
 librosa>=0.10.2
 scikit-learn>=1.4.0
 matplotlib>=3.8.0
+soundfile>=0.12.1
+vosk>=0.3.45
 # Opcional para entrenamiento CRNN en TensorFlow/Keras (recomendado con GPU):
 # tensorflow>=2.16.0

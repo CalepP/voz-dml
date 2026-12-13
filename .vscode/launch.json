@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Ejecutar VozML ES (Servidor + Navegador)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/proyecto-voz-ml/ejecutar.py",
+      "cwd": "${workspaceFolder}/proyecto-voz-ml",
+      "console": "integratedTerminal",
+      "python": "${workspaceFolder}/proyecto-voz-ml/venv/Scripts/python.exe",
+      "env": {
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1"
+      }
+    },
+    {
+      "name": "Reentrenar los 3 modelos VozML ES",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/proyecto-voz-ml/backend/entrenar_todo.py",
+      "cwd": "${workspaceFolder}/proyecto-voz-ml",
+      "console": "integratedTerminal",
+      "python": "${workspaceFolder}/proyecto-voz-ml/venv/Scripts/python.exe",
+      "env": {
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1"
+      }
+    }
+  ]
+}

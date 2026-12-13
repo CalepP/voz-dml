@@ -32,8 +32,8 @@
   "temperatura": 1.5,
   "estrategia": "epsilon_greedy",
   "episodios_entrenados": 400,
-  "recompensa_acumulada_vivo": 30.0,
-  "interacciones_vivo": 3,
+  "recompensa_acumulada_vivo": 59.0,
+  "interacciones_vivo": 8,
   "q_table": {
     "ALTA_LIMPIO": {
       "ACEPTAR": 27.4221,
@@ -42,7 +42,7 @@
     },
     "ALTA_RUIDO": {
       "ACEPTAR": 15.1695,
-      "CONFIRMAR": 21.2438,
+      "CONFIRMAR": 24.7514,
       "RECHAZAR": 5.7042
     },
     "MEDIA_LIMPIO": {
@@ -74,7 +74,7 @@
     ],
     [
       15.17,
-      21.24,
+      24.75,
       5.7
     ],
     [
@@ -269,6 +269,66 @@
     }
   ],
   "historial_vivo": [
+    {
+      "id": 8,
+      "timestamp": "14:17:14",
+      "comando": "silencio",
+      "estado": "ALTA_RUIDO",
+      "accion": "CONFIRMAR",
+      "fue_correcto": true,
+      "era_ruido": false,
+      "recompensa": 3.0,
+      "q_antes": 23.792,
+      "q_despues": 24.751
+    },
+    {
+      "id": 7,
+      "timestamp": "14:08:36",
+      "comando": "luz",
+      "estado": "ALTA_RUIDO",
+      "accion": "CONFIRMAR",
+      "fue_correcto": true,
+      "era_ruido": false,
+      "recompensa": 3.0,
+      "q_antes": 22.636,
+      "q_despues": 23.792
+    },
+    {
+      "id": 6,
+      "timestamp": "14:08:32",
+      "comando": "repetir",
+      "estado": "ALTA_RUIDO",
+      "accion": "CONFIRMAR",
+      "fue_correcto": true,
+      "era_ruido": false,
+      "recompensa": 3.0,
+      "q_antes": 21.244,
+      "q_despues": 22.636
+    },
+    {
+      "id": 5,
+      "timestamp": "14:02:29",
+      "comando": "pausa",
+      "estado": "ALTA_LIMPIO",
+      "accion": "ACEPTAR",
+      "fue_correcto": true,
+      "era_ruido": false,
+      "recompensa": 10.0,
+      "q_antes": 27.422,
+      "q_despues": 28.984
+    },
+    {
+      "id": 4,
+      "timestamp": "14:02:20",
+      "comando": "pausa",
+      "estado": "MEDIA_RUIDO",
+      "accion": "RECHAZAR",
+      "fue_correcto": false,
+      "era_ruido": true,
+      "recompensa": 10.0,
+      "q_antes": 34.362,
+      "q_despues": 34.531
+    },
     {
       "id": 3,
       "timestamp": "20:14:04",

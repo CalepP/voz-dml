@@ -17,13 +17,17 @@ DURACION_SEG = 1.5
 N_SAMPLES = int(SAMPLE_RATE * DURACION_SEG)
 N_MELS = 64
 N_MFCC = 20
-FMIN_VOZ = 130
-FMAX_VOZ = 7600
+FMIN_VOZ = 150
+FMAX_VOZ = 7400
+TOP_DB_VOZ = 42.0
 
 COMANDOS_BASE = [
     "encender", "apagar", "arriba", "abajo", "si", "no",
     "izquierda", "derecha", "abrir", "cerrar", "pausa",
-    "detener", "siguiente", "anterior", "ayuda", "musica"
+    "detener", "siguiente", "anterior", "ayuda", "musica",
+    "volumen", "silencio", "menu", "aceptar", "cancelar",
+    "buscar", "guardar", "salir", "repetir", "llamada",
+    "alarma", "camara", "tiempo", "luz"
 ]
 
 # Mantenido por compatibilidad con módulos existentes
@@ -40,7 +44,7 @@ def normalizar_nombre_comando(nombre: str) -> str:
 
 def obtener_comandos(dir_dataset: str = None) -> list:
     """
-    Devuelve los 16 comandos base más cualquier comando adicional creado en dir_dataset.
+    Devuelve los 30 comandos base más cualquier comando adicional creado en dir_dataset.
     Mantiene un orden determinista.
     """
     lista = list(COMANDOS_BASE)
@@ -71,7 +75,6 @@ def cargar_audio_bytes(audio_bytes: bytes, sr_objetivo: int = SAMPLE_RATE) -> np
             data = librosa.resample(data, orig_sr=sr_orig, target_sr=sr_objetivo)
         return data
     except Exception:
-        # Respaldo con librosa si el encabezado WAV varía
         y, _ = librosa.load(io.BytesIO(audio_bytes), sr=sr_objetivo, mono=True)
         return y.astype(np.float32)
 
@@ -102,81 +105,102 @@ def detectar_silencio(
 
 def _filtrar_y_limpiar_ruido(y: np.ndarray) -> np.ndarray:
     """
-    Elimina sesgo de micrófono/sesión:
-    1. Filtro pasa-altos Butterworth (130 Hz) para remover zumbido eléctrico y ruido grave.
-    2. Sustracción espectral suave para atenuar ruido estacionario de fondo.
+    Elimina sesgo de micrófono/sesión y ruido de sala:
+    1. Filtro pasa-banda Butterworth (150 Hz - 7400 Hz).
+    2. Sustracción espectral adaptativa (Wiener suave).
     """
-    # 1. Filtro pasa-altos a 130 Hz
     nyq = 0.5 * SAMPLE_RATE
-    b, a = butter(4, FMIN_VOZ / nyq, btype="high")
-    if len(y) > 30:
+    b, a = butter(4, [FMIN_VOZ / nyq, FMAX_VOZ / nyq], btype="band")
+    if len(y) > 40:
         y = filtfilt(b, a, y).astype(np.float32)
 
-    # 2. Sustracción espectral suave (elimina piso de ruido constante entre sesiones)
     stft = librosa.stft(y, n_fft=512, hop_length=128)
     mag = np.abs(stft)
     fase = np.angle(stft)
-    perfil_ruido = np.percentile(mag, 15, axis=1, keepdims=True)
-    mag_limpia = np.maximum(mag - 1.35 * perfil_ruido, 0.04 * mag)
+    perfil_ruido = np.percentile(mag, 22, axis=1, keepdims=True)
+    mag_limpia = np.maximum(mag - 1.9 * perfil_ruido, 0.02 * mag)
     y_limpia = librosa.istft(mag_limpia * np.exp(1j * fase), hop_length=128, length=len(y))
     return y_limpia.astype(np.float32)
 
 
-def preprocesar_senal(y: np.ndarray) -> np.ndarray:
+def aislar_palabra_adaptativa(y: np.ndarray) -> tuple:
     """
-    Etapa de preprocesamiento robusta entre distintos micrófonos y salas:
-    1. Eliminación de desplazamiento DC.
-    2. Filtro pasa-altos (130 Hz) + reducción espectral de ruido de fondo.
-    3. Recorte de silencios al inicio y al final (trim).
-    4. Normalización de amplitud [-1, 1].
-    5. Ajuste a longitud fija (padding o recorte a 1.5 segundos / 24,000 muestras).
+    Limpia ruido estacionario y aísla la isla contigua de mayor energía vocal,
+    ignorando clics o ruido de fondo en los bordes de la grabación.
+    Retorna (y_palabra_normalizada, duracion_segundos).
     """
     if y is None or len(y) == 0:
-        return np.zeros(N_SAMPLES, dtype=np.float32)
+        return np.zeros(int(0.4 * SAMPLE_RATE), dtype=np.float32), 0.0
 
-    # 1. Eliminar DC offset
     y = (y - float(np.mean(y))).astype(np.float32)
+    y_clean = _filtrar_y_limpiar_ruido(y)
 
-    # 2. Filtro pasa-altos y limpieza espectral de ruido estacionario
-    y = _filtrar_y_limpiar_ruido(y)
+    hop = 160  # 10 ms a 16 kHz
+    rms = librosa.feature.rms(y=y_clean, frame_length=400, hop_length=hop)[0]
+    kernel = np.ones(5, dtype=np.float32) / 5.0
+    rms_sm = np.convolve(rms, kernel, mode="same")
 
-    # 3. Recorte de silencios (ahora preciso porque el zumbido ya fue removido)
-    y_trim, _ = librosa.effects.trim(y, top_db=22)
-    if len(y_trim) < int(0.12 * SAMPLE_RATE):
-        y_trim = y
+    p15 = float(np.percentile(rms_sm, 15))
+    p99 = float(np.percentile(rms_sm, 99))
+    thr = max(p15 + 0.24 * (p99 - p15), 0.14 * float(np.max(rms_sm)))
+    idx = np.where(rms_sm > thr)[0]
 
-    # 4. Normalización de amplitud pico
-    pico = float(np.max(np.abs(y_trim)))
-    if pico > 1e-6:
-        y_norm = y_trim / pico
+    if len(idx) >= 3:
+        islas = []
+        ini = idx[0]
+        prev = idx[0]
+        for k in idx[1:]:
+            # Permite pausas breves intra-palabra (oclusivas p, t, k <= 130 ms)
+            if k - prev > 13:
+                islas.append((ini, prev))
+                ini = k
+            prev = k
+        islas.append((ini, prev))
+
+        mejor = max(islas, key=lambda seg: float(np.sum(rms_sm[seg[0]:seg[1] + 1] ** 2)))
+        s0 = max(0, (mejor[0] - 3) * hop)
+        s1 = min(len(y_clean), (mejor[1] + 4) * hop)
+        y_word = y_clean[s0:s1]
     else:
-        y_norm = y_trim
+        y_word = y_clean
 
-    # 5. Longitud fija (24,000 muestras = 1.5 s a 16 kHz)
-    if len(y_norm) < N_SAMPLES:
-        pad_total = N_SAMPLES - len(y_norm)
+    if len(y_word) < int(0.12 * SAMPLE_RATE):
+        y_word = y_clean
+
+    dur_seg = float(len(y_word) / float(SAMPLE_RATE))
+    pico = float(np.max(np.abs(y_word)))
+    if pico > 1e-6:
+        y_word = y_word / pico
+
+    return y_word.astype(np.float32), dur_seg
+
+
+def empaquetar_longitud_fija(y_word: np.ndarray) -> np.ndarray:
+    """Centra la palabra aislada en una ventana fija de 1.5 s (24,000 muestras)."""
+    if len(y_word) < N_SAMPLES:
+        pad_total = N_SAMPLES - len(y_word)
         pad_izq = pad_total // 2
         pad_der = pad_total - pad_izq
-        y_fijo = np.pad(y_norm, (pad_izq, pad_der), mode="constant")
-    else:
-        y_fijo = y_norm[:N_SAMPLES]
+        return np.pad(y_word, (pad_izq, pad_der), mode="constant").astype(np.float32)
+    return y_word[:N_SAMPLES].astype(np.float32)
 
-    return y_fijo.astype(np.float32)
+
+def preprocesar_senal(y: np.ndarray) -> np.ndarray:
+    """Pipeline completo que devuelve la palabra aislada y centrada en 1.5 s."""
+    y_word, _ = aislar_palabra_adaptativa(y)
+    return empaquetar_longitud_fija(y_word)
 
 
 def extraer_espectrograma_mel(y: np.ndarray) -> np.ndarray:
-    """Genera el Espectrograma Mel (130 Hz - 7600 Hz) normalizado [0, 1] para la CRNN/Ensamble."""
+    """Genera el Espectrograma Mel (150–7400 Hz, top_db=42) normalizado [0, 1]."""
+    y_pe = np.append(y[0], y[1:] - 0.95 * y[:-1]).astype(np.float32) if len(y) > 1 else y
     S = librosa.feature.melspectrogram(
-        y=y, sr=SAMPLE_RATE, n_mels=N_MELS, n_fft=512, hop_length=256,
+        y=y_pe, sr=SAMPLE_RATE, n_mels=N_MELS, n_fft=512, hop_length=256,
         fmin=FMIN_VOZ, fmax=FMAX_VOZ,
     )
-    S_db = librosa.power_to_db(S, ref=np.max)
-    s_min, s_max = S_db.min(), S_db.max()
-    if s_max - s_min > 1e-6:
-        S_norm = (S_db - s_min) / (s_max - s_min)
-    else:
-        S_norm = np.zeros_like(S_db)
-    return S_norm.astype(np.float32)
+    S_db = librosa.power_to_db(S, ref=np.max, top_db=TOP_DB_VOZ)
+    S_norm = (S_db + TOP_DB_VOZ) / TOP_DB_VOZ
+    return np.clip(S_norm, 0.0, 1.0).astype(np.float32)
 
 
 def extraer_vector_mfcc(y: np.ndarray) -> np.ndarray:
@@ -203,21 +227,21 @@ def generar_imagen_espectrograma_base64(y: np.ndarray) -> str:
         y=y, sr=SAMPLE_RATE, n_mels=N_MELS, n_fft=512, hop_length=256,
         fmin=FMIN_VOZ, fmax=FMAX_VOZ,
     )
-    S_db = librosa.power_to_db(S, ref=np.max)
+    S_db = librosa.power_to_db(S, ref=np.max, top_db=TOP_DB_VOZ)
 
-    fig, ax = plt.subplots(figsize=(6, 2.4), dpi=110)
-    fig.patch.set_facecolor("#0f172a")
-    ax.set_facecolor("#0f172a")
+    fig, ax = plt.subplots(figsize=(6.2, 2.0), dpi=110)
+    fig.patch.set_facecolor("#060e1f")
+    ax.set_facecolor("#060e1f")
     img = librosa.display.specshow(
-        S_db, sr=SAMPLE_RATE, hop_length=256, x_axis="time", y_axis="mel", ax=ax, cmap="magma"
+        S_db, sr=SAMPLE_RATE, hop_length=256, x_axis="time", y_axis="mel", ax=ax, cmap="ocean"
     )
-    ax.set_title("Espectrograma Mel (Entrada a la CRNN / Ensamble)", color="#e2e8f0", fontsize=10, pad=6)
-    ax.tick_params(colors="#94a3b8", labelsize=8)
-    ax.xaxis.label.set_color("#94a3b8")
-    ax.yaxis.label.set_color("#94a3b8")
+    ax.set_title("Espectrograma Mel (150–7400 Hz · 42 dB)", color="#7dd3fc", fontsize=9.5, pad=5)
+    ax.tick_params(colors="#7f9cc0", labelsize=7.5)
+    ax.xaxis.label.set_color("#7f9cc0")
+    ax.yaxis.label.set_color("#7f9cc0")
     cbar = fig.colorbar(img, ax=ax, format="%+2.0f dB")
-    cbar.ax.yaxis.set_tick_params(color="#94a3b8", labelsize=7)
-    plt.setp(plt.getp(cbar.ax.axes, "yticklabels"), color="#94a3b8")
+    cbar.ax.yaxis.set_tick_params(color="#7f9cc0", labelsize=7)
+    plt.setp(plt.getp(cbar.ax.axes, "yticklabels"), color="#7f9cc0")
     plt.tight_layout()
 
     buf = io.BytesIO()

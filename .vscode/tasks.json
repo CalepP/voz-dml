@@ -1,0 +1,36 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Iniciar VozML ES",
+      "type": "shell",
+      "command": "${workspaceFolder}/proyecto-voz-ml/venv/Scripts/python.exe",
+      "args": ["ejecutar.py"],
+      "options": {
+        "cwd": "${workspaceFolder}/proyecto-voz-ml",
+        "env": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1"
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Instalar dependencias Python",
+      "type": "shell",
+      "command": "${workspaceFolder}/proyecto-voz-ml/venv/Scripts/pip.exe",
+      "args": ["install", "-r", "requirements.txt"],
+      "options": {
+        "cwd": "${workspaceFolder}/proyecto-voz-ml"
+      }
+    }
+  ]
+}

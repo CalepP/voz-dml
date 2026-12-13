@@ -15,7 +15,8 @@ from backend.preprocesamiento import (
     normalizar_nombre_comando,
     cargar_audio_bytes,
     detectar_silencio,
-    preprocesar_senal,
+    aislar_palabra_adaptativa,
+    empaquetar_longitud_fija,
     extraer_espectrograma_mel,
     extraer_vector_mfcc,
     generar_imagen_espectrograma_base64,
@@ -107,7 +108,8 @@ async def predecir_audio(archivo: UploadFile = File(...)):
     try:
         audio = cargar_audio_bytes(contenido)
         es_silencio, rms, pico = detectar_silencio(audio)
-        audio_prep = preprocesar_senal(audio)
+        y_word, dur_seg = aislar_palabra_adaptativa(audio)
+        audio_prep = empaquetar_longitud_fija(y_word)
         img_spec = generar_imagen_espectrograma_base64(audio_prep)
 
         if es_silencio:
@@ -136,7 +138,7 @@ async def predecir_audio(archivo: UploadFile = File(...)):
         espectrograma = extraer_espectrograma_mel(audio_prep)
         vector_mfcc = extraer_vector_mfcc(audio_prep)
 
-        res_cnn = predictor_cnn.predecir(espectrograma)
+        res_cnn = predictor_cnn.predecir(espectrograma, y_word=y_word, dur_seg=dur_seg, audio_raw=audio)
         res_cluster = analizador_cluster.proyectar_nuevo_audio(vector_mfcc)
         res_rl = agente_rl.decidir_en_vivo(
             res_cnn["confianza"],
